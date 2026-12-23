@@ -13,7 +13,7 @@ import { Logo } from "@/components/Logo";
 import { useAuth } from "@/context/AuthContext";
 import { api, queryKeys } from "@/lib/api";
 import { getTodayString } from "@/lib/dates";
-import { cn, firstName, getInitials } from "@/lib/utils";
+import { cn, getInitials } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },

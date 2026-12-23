@@ -4,5 +4,11 @@ import { afterEach } from "vitest";
 
 afterEach(() => {
   cleanup();
-  localStorage.clear();
+  try {
+    // Node 26 exposes an experimental global localStorage that can be
+    // undefined without a flag; jsdom's window.localStorage is the real one.
+    window.localStorage.clear();
+  } catch {
+    // Storage is not needed for cleanup when the test environment lacks it.
+  }
 });
