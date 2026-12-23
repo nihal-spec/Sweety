@@ -1,0 +1,47 @@
+// Sweety database schema
+// Calendar dates are stored as PostgreSQL DATE values and exposed as YYYY-MM-DD.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TimeSlot {
+  MORNING
+  AFTER_BREAKFAST
+  AFTER_LUNCH
+  AFTER_DINNER
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(80)
+  email        String    @unique @db.VarChar(255)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  readings     Reading[]
+
+  @@map("users")
+}
+
+model Reading {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  date         DateTime @db.Date
+  timeSlot     TimeSlot @map("time_slot")
+  glucoseValue Int      @map("glucose_value")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // One reading per slot per user per day. This also caps a day at four readings
+  // because the TimeSlot enum has exactly four values.
+  @@unique([userId, date, timeSlot], name: "reading_user_date_slot_key")
+  @@index([userId, date])
+  @@map("readings")
+}

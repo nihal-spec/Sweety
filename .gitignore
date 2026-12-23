@@ -1,0 +1,18 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment files (never commit real secrets)
+.env
+.env.*
+!.env.example
+!.env.test.example
+
+# Local tooling and logs
+.cloud-attachments/
+.freebuff/
+.vite/
+*.log
+.DS_Store

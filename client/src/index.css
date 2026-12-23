@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 270 45% 98%;
+    --foreground: 267 38% 17%;
+    --card: 0 0% 100%;
+    --card-foreground: 267 38% 17%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 267 38% 17%;
+    --primary: 268 78% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 330 100% 96%;
+    --secondary-foreground: 332 70% 38%;
+    --muted: 270 32% 96%;
+    --muted-foreground: 267 13% 46%;
+    --accent: 270 80% 96%;
+    --accent-foreground: 268 55% 35%;
+    --destructive: 350 80% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 270 30% 91%;
+    --input: 270 24% 87%;
+    --ring: 271 80% 64%;
+    --radius: 1rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+  }
+
+  ::selection {
+    background: rgba(236, 72, 153, 0.18);
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.55;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .text-gradient {
+    @apply bg-gradient-to-r from-pink-500 to-violet-500 bg-clip-text text-transparent;
+  }
+
+  .glass-card {
+    @apply rounded-3xl border border-white/80 bg-white/85 shadow-card backdrop-blur-xl;
+  }
+}
+
+/* Recharts focus outlines are noisy on mouse click; keep tooltips clean. */
+.recharts-wrapper:focus,
+.recharts-surface:focus {
+  outline: none;
+}
