@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { z } from "zod";
+import { DEFAULT_APP_TIMEZONE, isValidTimeZone } from "../lib/timezone";
 
 const booleanString = z
   .enum(["true", "false"])
@@ -15,6 +16,13 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().min(1).default("7d"),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
+  APP_TIMEZONE: z
+    .string()
+    .trim()
+    .default(DEFAULT_APP_TIMEZONE)
+    .refine(isValidTimeZone, {
+      message: "APP_TIMEZONE must be a valid IANA time zone name, for example Asia/Kolkata.",
+    }),
   SERVE_CLIENT: booleanString,
 });
 

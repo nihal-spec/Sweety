@@ -1,9 +1,12 @@
+import { env } from "../config/env";
+import { dateStringInTimeZone } from "./timezone";
+
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
  * Calendar dates cross the API as YYYY-MM-DD strings. Prisma maps PostgreSQL
  * DATE columns to JS Dates at UTC midnight, so all database-facing helpers use
- * UTC getters, while "today" follows the server's local calendar.
+ * UTC getters, while "today" follows the configured APP_TIMEZONE.
  */
 
 export function isValidDateString(value: string): boolean {
@@ -35,17 +38,21 @@ export function utcDateToDateString(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-/** Today's calendar date on the server, formatted as YYYY-MM-DD. */
-export function getTodayDateString(now: Date = new Date()): string {
-  const year = String(now.getFullYear()).padStart(4, "0");
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+/** Today's calendar date in the configured time zone, formatted as YYYY-MM-DD. */
+export function getTodayDateString(
+  now: Date = new Date(),
+  timeZone: string = env.APP_TIMEZONE,
+): string {
+  return dateStringInTimeZone(now, timeZone);
 }
 
 /** YYYY-MM-DD strings sort chronologically, so string comparison is enough. */
-export function isFutureDateString(value: string, now: Date = new Date()): boolean {
-  return value > getTodayDateString(now);
+export function isFutureDateString(
+  value: string,
+  now: Date = new Date(),
+  timeZone: string = env.APP_TIMEZONE,
+): boolean {
+  return value > getTodayDateString(now, timeZone);
 }
 
 export function startOfMonthString(value: string): string {

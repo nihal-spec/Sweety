@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { PrismaClient, TimeSlot } from "@prisma/client";
 import bcrypt from "bcrypt";
+import { DEFAULT_APP_TIMEZONE, dateStringInTimeZone } from "../src/lib/timezone";
 
 const prisma = new PrismaClient();
 
@@ -8,9 +9,10 @@ const DEMO_EMAIL = "demo@sweety.app";
 const DEMO_PASSWORD = "Sweety123!";
 const DEMO_NAME = "Felipe Demo";
 
-/** Converts a local calendar date to the UTC-midnight value stored in a DATE column. */
-function toUtcDate(date: Date): Date {
-  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+/** Converts a YYYY-MM-DD calendar date to the UTC-midnight value stored in a DATE column. */
+function dateStringToUtcDate(value: string): Date {
+  const [year, month, day] = value.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(year, month - 1, day));
 }
 
 function clampGlucose(value: number): number {
@@ -36,9 +38,10 @@ async function main() {
     },
   });
 
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  // "Today" follows the same time zone as the API so demo data lines up with the app.
+  const timeZone = process.env.APP_TIMEZONE?.trim() || DEFAULT_APP_TIMEZONE;
+  const today = dateStringToUtcDate(dateStringInTimeZone(new Date(), timeZone));
+  const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
 
   // Typical starting points for each slot (mg/dL).
   const baseBySlot: Record<TimeSlot, number> = {
@@ -56,9 +59,10 @@ async function main() {
   }> = [];
 
   let dayIndex = 0;
-  for (const cursor = new Date(start); cursor <= today; cursor.setDate(cursor.getDate() + 1), dayIndex += 1) {
+  for (const cursor = new Date(start); cursor <= today; cursor.setUTCDate(cursor.getUTCDate() + 1), dayIndex += 1) {
     const isToday = cursor.getTime() === today.getTime();
-    const isPreviousMonth = cursor.getMonth() !== today.getMonth() || cursor.getFullYear() !== today.getFullYear();
+    const isPreviousMonth =
+      cursor.getUTCMonth() !== today.getUTCMonth() || cursor.getUTCFullYear() !== today.getUTCFullYear();
 
     // Leave a few rest days in the previous month so data feels natural.
     if (isPreviousMonth && dayIndex % 11 === 4) continue;
@@ -67,7 +71,7 @@ async function main() {
       const wave = Math.sin(dayIndex * 0.62 + slotIndex * 1.3) * 12;
       const drift = ((dayIndex * 7 + slotIndex * 13) % 19) - 9;
       const weekendTreat =
-        (cursor.getDay() === 0 || cursor.getDay() === 6) && slotIndex >= 1 ? 9 : 0;
+        (cursor.getUTCDay() === 0 || cursor.getUTCDay() === 6) && slotIndex >= 1 ? 9 : 0;
       const todayValues: Record<TimeSlot, number> = {
         MORNING: 98,
         AFTER_BREAKFAST: 136,
@@ -77,7 +81,7 @@ async function main() {
 
       rows.push({
         userId: user.id,
-        date: toUtcDate(cursor),
+        date: cursor,
         timeSlot,
         glucoseValue: isToday
           ? todayValues[timeSlot]

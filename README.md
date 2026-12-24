@@ -191,13 +191,15 @@ With `SERVE_CLIENT=true`, Express serves the built files from `client/dist` and 
 | Variable | Default / example | Purpose |
 | --- | --- | --- |
 | `NODE_ENV` | `development` | `development`, `test`, or `production` |
-| `PORT` | `4000` | API port (listens on `127.0.0.1`) |
+| `PORT` | `4000` | API port (Render injects its own `PORT`) |
+| `HOST` | `127.0.0.1` in development, `0.0.0.0` in production | Optional listen interface override |
 | `DATABASE_URL` | `postgresql://sweety:sweety@127.0.0.1:54330/sweety?schema=public` | PostgreSQL connection string used by the app (on Neon, the pooled URL with `-pooler`) |
 | `DIRECT_URL` | same as `DATABASE_URL` | Direct PostgreSQL connection used by Prisma migrations (on Neon, the URL without `-pooler`) |
 | `JWT_SECRET` | long random string | Signs and verifies HS256 JWTs (minimum 32 characters) |
 | `JWT_EXPIRES_IN` | `7d` | Token lifetime |
 | `BCRYPT_ROUNDS` | `12` | bcrypt work factor (4–15) |
 | `CORS_ORIGIN` | `http://localhost:5173` | Comma-separated allowed origins |
+| `APP_TIMEZONE` | `Asia/Kolkata` | IANA time zone used for "today" in the future-date rule and the seed script |
 | `SERVE_CLIENT` | `false` | Serve `client/dist` from Express when `true` |
 
 CORS note: Vite dev uses `http://127.0.0.1:5173` in the browser when opened at that address. If your browser uses `localhost:5173` while the API is on another origin, add `http://localhost:5173` to `CORS_ORIGIN` as well. In the default setup the browser calls `/api` through the Vite proxy, so CORS is not involved.
@@ -239,7 +241,7 @@ CORS note: Vite dev uses `http://127.0.0.1:5173` in the browser when opened at t
 - **Ownership**: update, delete, and read queries include `user_id` from the verified JWT. Another user's reading returns `404` so its existence is not disclosed.
 - **Concurrency**: writes rely on database constraints rather than read-then-write checks. A concurrent duplicate request produces one `201` and the rest `409`.
 
-Dates are stored as PostgreSQL `DATE` and exchanged as `YYYY-MM-DD` strings. "Today" for the future-date rule uses the API server's local calendar date. If you deploy across timezones, keep the API server's timezone aligned with your users or add a timezone-aware rule later.
+Dates are stored as PostgreSQL `DATE` and exchanged as `YYYY-MM-DD` strings. "Today" for the future-date rule uses `APP_TIMEZONE` (default `Asia/Kolkata`), not the server's UTC clock. This means a reading for today is accepted after midnight in India even when the UTC date is still the previous day. Report ranges also work on calendar dates only, so daily and monthly boundaries do not shift with time zones.
 
 ## API reference
 
@@ -461,6 +463,7 @@ npm run test -w client
 - **Authentication** (`tests/auth.test.ts`): registration, duplicate email (case-insensitive), bcrypt hash verification, safe response fields, input validation, extra-field rejection, login success, identical error for wrong password/unknown email, `/auth/me`, missing/malformed tokens, and deleted-user tokens.
 - **Readings** (`tests/readings.test.ts`): auth required, ownership from token (client `userId` rejected), all required fields, boundaries 40 and 600, invalid values/types/decimals, invalid slot/date/format, future date rejection, duplicate slot `409`, same slot allowed for another user, four-per-day cap and fifth-reading rejection, five concurrent duplicate creates, DB check/unique constraints, list filters/ordering/limit, get/update/delete, invalid IDs, and cross-user read/update/delete isolation.
 - **Reports** (`tests/reports.test.ts`): auth required and date validation, daily highest/lowest/average/count/slot order, one-decimal rounding, month-to-date boundaries and cross-user exclusion, previous-month range, January year rollover, leap-year February, and empty report shapes.
+- **Timezone** (`tests/timezone.test.ts`): `Asia/Kolkata` default, UTC midnight boundary behavior, future-date validation, stored date round-trip, and daily/monthly report boundaries.
 - **Frontend** (`client/src/pages/__tests__/`): React Testing Library tests for login validation (empty fields, invalid email, password visibility, demo autofill) and the 404 page.
 
 ### Type checks and production build

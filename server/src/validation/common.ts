@@ -13,7 +13,7 @@ export const dateOnlySchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, DATE_FORMAT_MESSAGE)
   .refine(isValidDateString, "Enter a valid calendar date.");
 
-/** A calendar date that is not later than the server's current date. */
+/** A calendar date that is not later than today in the configured APP_TIMEZONE. */
 export const pastOrTodayDateSchema = dateOnlySchema.refine(
   (value) => !isFutureDateString(value),
   "Future dates are not allowed.",
