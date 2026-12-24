@@ -7,7 +7,8 @@ import dotenv from "dotenv";
  * The test database URL comes from server/.env.test.
  */
 export default function setup() {
-  const serverRoot = path.resolve(__dirname, "..");
+  // npm workspace scripts run with the server directory as the working directory.
+  const serverRoot = process.cwd();
   dotenv.config({ path: path.join(serverRoot, ".env.test"), override: true });
 
   if (!process.env.DATABASE_URL) {

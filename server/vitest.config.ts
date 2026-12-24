@@ -3,7 +3,7 @@ import dotenv from "dotenv";
 import { defineConfig } from "vitest/config";
 
 // Tests always use the dedicated test database from .env.test.
-dotenv.config({ path: path.resolve(__dirname, ".env.test"), override: true });
+dotenv.config({ path: path.resolve(process.cwd(), ".env.test"), override: true });
 
 export default defineConfig({
   test: {
