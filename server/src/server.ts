@@ -6,8 +6,11 @@ async function start() {
   await prisma.$connect();
 
   const app = createApp();
-  const server = app.listen(env.PORT, "127.0.0.1", () => {
-    console.log(`Sweety API listening on http://127.0.0.1:${env.PORT}`);
+  // Render and other hosts reach the service on 0.0.0.0. Local development
+  // stays on the loopback interface unless HOST overrides it.
+  const host = env.HOST ?? (env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1");
+  const server = app.listen(env.PORT, host, () => {
+    console.log(`Sweety API listening on http://${host}:${env.PORT}`);
   });
 
   const shutdown = async (signal: string) => {
