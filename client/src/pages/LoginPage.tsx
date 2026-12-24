@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError } from "@/lib/api";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/constants";
+import { SHOW_DEMO_CREDENTIALS } from "@/lib/flags";
 import { loginFormSchema, type LoginFormValues } from "@/lib/validation";
 
 export default function LoginPage() {
@@ -146,20 +147,22 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <div className="mt-5 flex flex-col gap-2.5 rounded-2xl border border-dashed border-violet-200 bg-violet-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-violet-800">
-              <Sparkles className="h-3.5 w-3.5 text-pink-500" />
-              Explore the demo account
-            </p>
-            <p className="mt-1 break-all text-[11px] leading-relaxed text-muted-foreground">
-              {DEMO_EMAIL} · {DEMO_PASSWORD}
-            </p>
+        {SHOW_DEMO_CREDENTIALS && (
+          <div className="mt-5 flex flex-col gap-2.5 rounded-2xl border border-dashed border-violet-200 bg-violet-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-violet-800">
+                <Sparkles className="h-3.5 w-3.5 text-pink-500" />
+                Explore the demo account
+              </p>
+              <p className="mt-1 break-all text-[11px] leading-relaxed text-muted-foreground">
+                {DEMO_EMAIL} · {DEMO_PASSWORD}
+              </p>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={fillDemo} className="shrink-0 bg-white">
+              Fill details
+            </Button>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={fillDemo} className="shrink-0 bg-white">
-            Fill details
-          </Button>
-        </div>
+        )}
 
         <p className="mt-7 text-center text-sm text-muted-foreground">
           New to Sweety?{" "}

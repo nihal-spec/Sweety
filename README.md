@@ -249,6 +249,7 @@ Notes:
 | Variable | Value |
 | --- | --- |
 | `VITE_API_URL` | `https://<your-render-service>.onrender.com/api` |
+| `VITE_SHOW_DEMO_CREDENTIALS` | `false` (optional; do not set in production) |
 
 `VITE_API_URL` is read at build time, so set it before the first build and redeploy after changing it. Include `/api` at the end. Never put secrets in a `VITE_*` variable; every `VITE_*` value is visible in the browser.
 
@@ -316,6 +317,7 @@ CORS note: Vite dev uses `http://127.0.0.1:5173` in the browser when opened at t
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `VITE_API_URL` | empty | Empty means same-origin `/api`. Otherwise set the full API base URL, e.g. `http://127.0.0.1:4000/api` |
+| `VITE_SHOW_DEMO_CREDENTIALS` | empty | The "Explore the demo account" panel shows in local development and tests. Production builds hide it unless this is set to `true` at build time |
 
 ## Database design
 
@@ -538,7 +540,7 @@ Response:
 
 | Route | Page | Highlights |
 | --- | --- | --- |
-| `/login` | Login | Email/password form, show/hide password, inline validation, demo autofill |
+| `/login` | Login | Email/password form, show/hide password, inline validation, demo autofill (local development only) |
 | `/register` | Register | Name, email, password, confirmation, inline validation |
 | `/dashboard` | Dashboard | Greeting, today's four stats, today's slot list with quick log/edit, monthly time-in-range ring, recent readings |
 | `/readings` | Readings | Date-range filters and presets, responsive reading list, add/edit dialog, delete confirmation dialog |
@@ -579,7 +581,7 @@ npm run test -w client
 - **Reports** (`tests/reports.test.ts`): auth required and date validation, daily highest/lowest/average/count/slot order, one-decimal rounding, month-to-date boundaries and cross-user exclusion, previous-month range, January year rollover, leap-year February, and empty report shapes.
 - **Timezone** (`tests/timezone.test.ts`): `Asia/Kolkata` default, UTC midnight boundary behavior, future-date validation, stored date round-trip, and daily/monthly report boundaries.
 - **Health** (`tests/health.test.ts`): `GET /api/health` returns `200` with a reachable database and `503` without leaking connection details when the database is unavailable.
-- **Frontend** (`client/src/pages/__tests__/`): React Testing Library tests for login validation (empty fields, invalid email, password visibility, demo autofill) and the 404 page.
+- **Frontend** (`client/src/pages/__tests__/`): React Testing Library tests for login validation (empty fields, invalid email, password visibility, demo autofill, hidden demo panel when the flag is off) and the 404 page.
 
 ### Type checks and production build
 
