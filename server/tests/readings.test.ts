@@ -264,6 +264,45 @@ describe("readings CRUD and validation", () => {
     expect(badLimit.status).toBe(400);
   });
 
+  it("paginates readings with total metadata and validates the page parameter", async () => {
+    const user = await registerUser();
+
+    for (const [index, date] of ["2025-03-01", "2025-03-02", "2025-03-03", "2025-03-04", "2025-03-05"].entries()) {
+      await insertReading(user.id, date, TimeSlot.MORNING, 100 + index);
+    }
+
+    const first = await request(app).get("/api/readings?limit=2&page=1").set(authHeader(user));
+    expect(first.status).toBe(200);
+    expect(first.body.readings.map((r: { date: string }) => r.date)).toEqual(["2025-03-05", "2025-03-04"]);
+    expect(first.body.pagination).toEqual({ page: 1, limit: 2, total: 5, totalPages: 3 });
+
+    const second = await request(app).get("/api/readings?limit=2&page=2").set(authHeader(user));
+    expect(second.status).toBe(200);
+    expect(second.body.readings.map((r: { date: string }) => r.date)).toEqual(["2025-03-03", "2025-03-02"]);
+    expect(second.body.pagination).toEqual({ page: 2, limit: 2, total: 5, totalPages: 3 });
+
+    const last = await request(app).get("/api/readings?limit=2&page=3").set(authHeader(user));
+    expect(last.body.readings).toHaveLength(1);
+    expect(last.body.readings[0].date).toBe("2025-03-01");
+
+    const beyond = await request(app).get("/api/readings?limit=2&page=4").set(authHeader(user));
+    expect(beyond.status).toBe(200);
+    expect(beyond.body.readings).toEqual([]);
+    expect(beyond.body.pagination).toEqual({ page: 4, limit: 2, total: 5, totalPages: 3 });
+
+    const filtered = await request(app)
+      .get("/api/readings?from=2025-03-02&to=2025-03-04&limit=1&page=2")
+      .set(authHeader(user));
+    expect(filtered.body.readings.map((r: { date: string }) => r.date)).toEqual(["2025-03-03"]);
+    expect(filtered.body.pagination).toEqual({ page: 2, limit: 1, total: 3, totalPages: 3 });
+
+    for (const badPage of ["0", "-1", "1.5", "abc"]) {
+      const response = await request(app).get(`/api/readings?page=${badPage}`).set(authHeader(user));
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    }
+  });
+
   it("gets, updates and deletes an owned reading", async () => {
     const user = await registerUser();
     const created = await createReading(user, {

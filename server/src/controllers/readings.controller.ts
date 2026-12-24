@@ -17,8 +17,8 @@ function currentUserId(req: Request): number {
 
 export const listReadings = asyncHandler(async (req: Request, res: Response) => {
   const query = req.validatedQuery as ListReadingsQuery;
-  const readings = await readingsService.listReadings(currentUserId(req), query);
-  res.json({ readings });
+  const { readings, pagination } = await readingsService.listReadings(currentUserId(req), query);
+  res.json({ readings, pagination });
 });
 
 export const createReading = asyncHandler(async (req: Request, res: Response) => {

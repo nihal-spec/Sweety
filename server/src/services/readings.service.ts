@@ -53,21 +53,48 @@ function rethrowReadingError(error: unknown): never {
   throw error;
 }
 
-export async function listReadings(userId: number, query: ListReadingsQuery): Promise<ReadingDto[]> {
+export interface ListReadingsResult {
+  readings: ReadingDto[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export async function listReadings(
+  userId: number,
+  query: ListReadingsQuery,
+): Promise<ListReadingsResult> {
   const dateFilter: { gte?: Date; lte?: Date } = {};
   if (query.from) dateFilter.gte = dateStringToUtcDate(query.from);
   if (query.to) dateFilter.lte = dateStringToUtcDate(query.to);
 
-  const readings = await prisma.reading.findMany({
-    where: {
-      userId,
-      ...(query.from || query.to ? { date: dateFilter } : {}),
-    },
-    orderBy: [{ date: query.order }, { timeSlot: query.order }],
-    take: query.limit,
-  });
+  const where = {
+    userId,
+    ...(query.from || query.to ? { date: dateFilter } : {}),
+  };
 
-  return readings.map(toReadingDto);
+  const [total, readings] = await prisma.$transaction([
+    prisma.reading.count({ where }),
+    prisma.reading.findMany({
+      where,
+      orderBy: [{ date: query.order }, { timeSlot: query.order }],
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+    }),
+  ]);
+
+  return {
+    readings: readings.map(toReadingDto),
+    pagination: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages: Math.ceil(total / query.limit),
+    },
+  };
 }
 
 export async function getReading(userId: number, readingId: number): Promise<ReadingDto> {

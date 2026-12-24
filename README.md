@@ -440,8 +440,18 @@ All reading routes require a valid token and only ever use the user ID from that
 Optional list query parameters:
 
 - `from`, `to`: inclusive `YYYY-MM-DD` bounds.
-- `limit`: 1–500, default 200.
+- `limit`: 1–500, default 200 (page size).
+- `page`: 1–1000000, default 1.
 - `order`: `asc` or `desc` (default `desc`), applied to date and time slot.
+
+The response includes pagination metadata:
+
+```json
+{
+  "readings": [],
+  "pagination": { "page": 1, "limit": 10, "total": 42, "totalPages": 5 }
+}
+```
 
 Create/update body:
 
@@ -543,8 +553,8 @@ Response:
 | `/login` | Login | Email/password form, show/hide password, inline validation, demo autofill (local development only) |
 | `/register` | Register | Name, email, password, confirmation, inline validation |
 | `/dashboard` | Dashboard | Greeting, today's four stats, today's slot list with quick log/edit, monthly time-in-range ring, recent readings |
-| `/readings` | Readings | Date-range filters and presets, responsive reading list, add/edit dialog, delete confirmation dialog |
-| `/reports` | Reports | Date picker, three report tabs, summary cards, daily-average area chart, reading table, empty states |
+| `/readings` | Readings | Date-range filters and presets, responsive reading list with server-side pagination, add/edit dialog, delete confirmation dialog |
+| `/reports` | Reports | Date picker, three report tabs, summary cards, daily-average area chart, paginated reading table, empty states |
 | `*` | 404 | Friendly not-found screen with a link back to the app |
 
 UI details:
@@ -577,7 +587,7 @@ npm run test -w client
 ### Backend tests (Vitest + Supertest, real PostgreSQL test database)
 
 - **Authentication** (`tests/auth.test.ts`): registration, duplicate email (case-insensitive), bcrypt hash verification, safe response fields, input validation, extra-field rejection, login success, identical error for wrong password/unknown email, `/auth/me`, missing/malformed tokens, and deleted-user tokens.
-- **Readings** (`tests/readings.test.ts`): auth required, ownership from token (client `userId` rejected), all required fields, boundaries 40 and 600, invalid values/types/decimals, invalid slot/date/format, future date rejection, duplicate slot `409`, same slot allowed for another user, four-per-day cap and fifth-reading rejection, five concurrent duplicate creates, DB check/unique constraints, list filters/ordering/limit, get/update/delete, invalid IDs, and cross-user read/update/delete isolation.
+- **Readings** (`tests/readings.test.ts`): auth required, ownership from token (client `userId` rejected), all required fields, boundaries 40 and 600, invalid values/types/decimals, invalid slot/date/format, future date rejection, duplicate slot `409`, same slot allowed for another user, four-per-day cap and fifth-reading rejection, five concurrent duplicate creates, DB check/unique constraints, list filters/ordering/limit/pagination, get/update/delete, invalid IDs, and cross-user read/update/delete isolation.
 - **Reports** (`tests/reports.test.ts`): auth required and date validation, daily highest/lowest/average/count/slot order, one-decimal rounding, month-to-date boundaries and cross-user exclusion, previous-month range, January year rollover, leap-year February, and empty report shapes.
 - **Timezone** (`tests/timezone.test.ts`): `Asia/Kolkata` default, UTC midnight boundary behavior, future-date validation, stored date round-trip, and daily/monthly report boundaries.
 - **Health** (`tests/health.test.ts`): `GET /api/health` returns `200` with a reachable database and `503` without leaking connection details when the database is unavailable.
@@ -621,7 +631,7 @@ npm run build
 ## Design decisions and limits
 
 - **Dates are calendar dates**: the API exchanges `YYYY-MM-DD` strings instead of timestamps. This keeps daily reports and slot uniqueness simple and avoids timezone drift in stored data.
-- **List limit**: `GET /api/readings` accepts `limit` up to 500 (default 200) and returns the newest readings first by default. This is enough for the dashboard and a full month in the readings page. Pagination can be added if a user needs to browse many years at once.
+- **Pagination**: `GET /api/readings` accepts `page` and `limit` (1–500, default 200) and returns `pagination` metadata (`page`, `limit`, `total`, `totalPages`) next to `readings`. The readings page requests 10 per page. Reports cover at most one calendar month, so the reports page paginates its reading table in the browser while summaries and the chart use all readings in the period.
 - **Four-reading limit**: enforced without a trigger because the slot enum and unique index make a fifth reading per day impossible. If more slots are ever added, add a database trigger or transaction that counts that day's rows before inserting.
 - **No refresh tokens**: sessions are a single JWT with a configurable expiry. Logging out clears it on the client. For multi-device revocation, add a token version or session table.
 - **Average rounding**: the API returns numbers (for example `138`) and the UI formats averages with one decimal (`138.0`). The calculation is always rounded to one decimal in the API.

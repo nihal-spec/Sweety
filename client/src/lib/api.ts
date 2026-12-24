@@ -1,6 +1,7 @@
 import type {
   AuthResponse,
   ListReadingsParams,
+  Pagination,
   Reading,
   ReadingInput,
   Report,
@@ -138,9 +139,10 @@ export const api = {
         from: params.from,
         to: params.to,
         limit: params.limit,
+        page: params.page,
         order: params.order,
       });
-      return request<{ readings: Reading[] }>(`/readings${query}`);
+      return request<{ readings: Reading[]; pagination: Pagination }>(`/readings${query}`);
     },
     get(id: number) {
       return request<{ reading: Reading }>(`/readings/${id}`);

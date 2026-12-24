@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
@@ -22,6 +22,7 @@ import {
 import { EmptyState } from "@/components/EmptyState";
 import { GlucoseBadge } from "@/components/GlucoseBadge";
 import { PageHeading } from "@/components/PageHeading";
+import { Pagination } from "@/components/Pagination";
 import { QueryError } from "@/components/QueryError";
 import { SlotIcon } from "@/components/readings/SlotIcon";
 import { StatCard } from "@/components/StatCard";
@@ -53,6 +54,8 @@ const REPORT_TABS: Array<{ value: ReportType; label: string }> = [
   { value: "month-to-date", label: "Month to date" },
   { value: "monthly", label: "Monthly" },
 ];
+
+const PAGE_SIZE = 10;
 
 const REPORT_LABELS: Record<ReportType, string> = {
   daily: "Daily report",
@@ -106,6 +109,7 @@ export default function ReportsPage() {
   const today = getTodayString();
   const [date, setDate] = useState(today);
   const [tab, setTab] = useState<ReportType>("daily");
+  const [page, setPage] = useState(1);
 
   const reportQuery = useQuery({
     queryKey: queryKeys.report(tab, date),
@@ -113,6 +117,18 @@ export default function ReportsPage() {
   });
 
   const report = reportQuery.data?.report;
+  const totalReadings = report?.readings.length ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalReadings / PAGE_SIZE));
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const paginatedReadings = useMemo(() => {
+    if (!report) return [];
+    const start = (page - 1) * PAGE_SIZE;
+    return report.readings.slice(start, start + PAGE_SIZE);
+  }, [report, page]);
 
   const range = useMemo(() => {
     if (tab === "daily") return { startDate: date, endDate: date };
@@ -148,6 +164,7 @@ export default function ReportsPage() {
   }, [report, tab]);
 
   const handleDateChange = (value: string) => {
+    setPage(1);
     if (!value) {
       setDate(today);
       return;
@@ -182,7 +199,13 @@ export default function ReportsPage() {
       {/* Report controls */}
       <Card>
         <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
-          <Tabs value={tab} onValueChange={(value) => setTab(value as ReportType)}>
+          <Tabs
+            value={tab}
+            onValueChange={(value) => {
+              setTab(value as ReportType);
+              setPage(1);
+            }}
+          >
             <TabsList className="w-full sm:w-auto">
               {REPORT_TABS.map((item) => (
                 <TabsTrigger key={item.value} value={item.value}>
@@ -374,7 +397,7 @@ export default function ReportsPage() {
                   <div>
                     <CardTitle>Reading details</CardTitle>
                     <CardDescription className="mt-1.5">
-                      {report.count} reading{report.count === 1 ? "" : "s"} sorted by date and time slot.
+                      {report.count} reading{report.count === 1 ? "" : "s"} sorted by date and time slot, {PAGE_SIZE} per page.
                     </CardDescription>
                   </div>
                   <Badge variant="pink" className="w-fit shrink-0">
@@ -401,7 +424,7 @@ export default function ReportsPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/60">
-                        {report.readings.map((reading) => (
+                        {paginatedReadings.map((reading) => (
                           <tr key={reading.id} className="transition-colors hover:bg-violet-50/30">
                             <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-foreground">
                               {formatDateCompact(reading.date)}
@@ -428,6 +451,15 @@ export default function ReportsPage() {
                       </tbody>
                     </table>
                   </div>
+                  <Pagination
+                    page={page}
+                    totalPages={totalPages}
+                    totalItems={totalReadings}
+                    pageSize={PAGE_SIZE}
+                    onPageChange={setPage}
+                    itemLabel="readings"
+                    className="border-t border-border/60"
+                  />
                   <p className="border-t border-border/60 px-6 py-3.5 text-[11px] leading-relaxed text-muted-foreground">
                     Status labels use a general 70–180 mg/dL guide for context. They are not a diagnosis.
                     Follow your care team&apos;s personal targets.

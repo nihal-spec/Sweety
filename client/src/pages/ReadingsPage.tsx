@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
   CalendarRange,
@@ -16,6 +16,7 @@ import { SlotIcon } from "@/components/readings/SlotIcon";
 import { EmptyState } from "@/components/EmptyState";
 import { GlucoseBadge } from "@/components/GlucoseBadge";
 import { PageHeading } from "@/components/PageHeading";
+import { Pagination } from "@/components/Pagination";
 import { QueryError } from "@/components/QueryError";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -40,11 +41,13 @@ import type { Reading } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const WEEKDAY_LONG = new Intl.DateTimeFormat("en-US", { weekday: "long" });
+const PAGE_SIZE = 10;
 
 export default function ReadingsPage() {
   const today = getTodayString();
   const [from, setFrom] = useState(() => startOfMonth(today));
   const [to, setTo] = useState(today);
+  const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Reading | null>(null);
   const [deleting, setDeleting] = useState<Reading | null>(null);
@@ -57,19 +60,27 @@ export default function ReadingsPage() {
     () => ({
       ...(validFrom ? { from: validFrom } : {}),
       ...(validTo ? { to: validTo } : {}),
-      limit: 500,
+      limit: PAGE_SIZE,
+      page,
       order: "desc" as const,
     }),
-    [validFrom, validTo],
+    [validFrom, validTo, page],
   );
 
   const readingsQuery = useQuery({
     queryKey: queryKeys.readingList(params),
     queryFn: () => api.readings.list(params),
     enabled: !rangeInvalid,
+    placeholderData: keepPreviousData,
   });
 
   const readings = readingsQuery.data?.readings ?? [];
+  const totalReadings = readingsQuery.data?.pagination.total ?? 0;
+  const totalPages = Math.max(1, readingsQuery.data?.pagination.totalPages ?? 1);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
   const hasFilter = Boolean(validFrom || validTo);
   const rangeLabel =
     validFrom && validTo
@@ -129,7 +140,10 @@ export default function ReadingsPage() {
                   type="date"
                   value={from}
                   max={today}
-                  onChange={(event) => setFrom(event.target.value)}
+                  onChange={(event) => {
+                    setFrom(event.target.value);
+                    setPage(1);
+                  }}
                   className="pl-10 sm:w-48"
                 />
               </div>
@@ -145,7 +159,10 @@ export default function ReadingsPage() {
                   type="date"
                   value={to}
                   max={today}
-                  onChange={(event) => setTo(event.target.value)}
+                  onChange={(event) => {
+                    setTo(event.target.value);
+                    setPage(1);
+                  }}
                   className="pl-10 sm:w-48"
                 />
               </div>
@@ -166,6 +183,7 @@ export default function ReadingsPage() {
                     onClick={() => {
                       setFrom(preset.from);
                       setTo(preset.to);
+                      setPage(1);
                     }}
                     className={cn(
                       "rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -187,7 +205,7 @@ export default function ReadingsPage() {
         <p>
           Showing <span className="font-semibold text-foreground">{rangeLabel}</span>
         </p>
-        <p>Up to 500 most recent readings are shown.</p>
+        <p>Newest readings are shown first.</p>
       </div>
 
       {rangeInvalid && (
@@ -207,7 +225,7 @@ export default function ReadingsPage() {
               {rangeLabel} ·{" "}
               {readingsQuery.isLoading || rangeInvalid
                 ? "Loading readings..."
-                : `${readings.length} reading${readings.length === 1 ? "" : "s"}`}
+                : `${totalReadings} reading${totalReadings === 1 ? "" : "s"}`}
             </CardDescription>
           </div>
           <Badge variant="violet" className="w-fit shrink-0">
@@ -270,6 +288,7 @@ export default function ReadingsPage() {
               }
             />
           ) : (
+            <>
             <ul className="divide-y divide-border/60">
               {readings.map((reading) => {
                 const meta = SLOT_META[reading.timeSlot];
@@ -336,6 +355,17 @@ export default function ReadingsPage() {
                 );
               })}
             </ul>
+            <div className="border-t border-border/60">
+              <Pagination
+                page={page}
+                totalPages={totalPages}
+                totalItems={totalReadings}
+                pageSize={PAGE_SIZE}
+                onPageChange={setPage}
+                itemLabel="readings"
+              />
+            </div>
+            </>
           )}
         </CardContent>
       </Card>

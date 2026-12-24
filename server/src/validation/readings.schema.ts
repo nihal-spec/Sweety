@@ -59,6 +59,12 @@ export const listReadingsQuerySchema = z
       .min(1, "Limit must be at least 1.")
       .max(500, "Limit must be at most 500.")
       .default(200),
+    page: z.coerce
+      .number({ invalid_type_error: "Page must be a number." })
+      .int("Page must be a whole number.")
+      .min(1, "Page must be at least 1.")
+      .max(1_000_000, "Page must be at most 1000000.")
+      .default(1),
     order: z.enum(["asc", "desc"], {
       errorMap: () => ({ message: "Order must be either asc or desc." }),
     }).default("desc"),

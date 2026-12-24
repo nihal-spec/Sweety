@@ -45,5 +45,13 @@ export interface ListReadingsParams {
   from?: string;
   to?: string;
   limit?: number;
+  page?: number;
   order?: "asc" | "desc";
+}
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
 }
