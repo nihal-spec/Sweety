@@ -192,7 +192,8 @@ With `SERVE_CLIENT=true`, Express serves the built files from `client/dist` and 
 | --- | --- | --- |
 | `NODE_ENV` | `development` | `development`, `test`, or `production` |
 | `PORT` | `4000` | API port (listens on `127.0.0.1`) |
-| `DATABASE_URL` | `postgresql://sweety:sweety@127.0.0.1:54330/sweety?schema=public` | PostgreSQL connection string |
+| `DATABASE_URL` | `postgresql://sweety:sweety@127.0.0.1:54330/sweety?schema=public` | PostgreSQL connection string used by the app (on Neon, the pooled URL with `-pooler`) |
+| `DIRECT_URL` | same as `DATABASE_URL` | Direct PostgreSQL connection used by Prisma migrations (on Neon, the URL without `-pooler`) |
 | `JWT_SECRET` | long random string | Signs and verifies HS256 JWTs (minimum 32 characters) |
 | `JWT_EXPIRES_IN` | `7d` | Token lifetime |
 | `BCRYPT_ROUNDS` | `12` | bcrypt work factor (4–15) |
