@@ -184,6 +184,113 @@ npm run start
 
 With `SERVE_CLIENT=true`, Express serves the built files from `client/dist` and falls back to `index.html` for client-side routes, so the app runs at <http://127.0.0.1:4000>. Run `npm run db:deploy` before starting in a new environment.
 
+## Deploy to production (Vercel + Render + Neon)
+
+Target architecture:
+
+| Part | Host | Notes |
+| --- | --- | --- |
+| Frontend (React/Vite) | Vercel | Static build from `client/dist`, SPA rewrites in `client/vercel.json` |
+| Backend (Express API) | Render | Web Service built from the repo root, listens on `0.0.0.0` and Render's `PORT` |
+| PostgreSQL | Neon | Separate production database; pooled URL for the app, direct URL for migrations |
+
+Never use the local demo database in production and do not run `npm run db:seed` against Neon. The seed creates a demo account with a known password and is for local development only.
+
+### 1. Create the Neon database
+
+1. Create a Neon project and database for production.
+2. Copy two connection strings from the Neon dashboard:
+   - **Pooled** (the host contains `-pooler`): used by the app as `DATABASE_URL`.
+   - **Direct** (no `-pooler`): used by Prisma migrations as `DIRECT_URL`.
+3. Make sure each string includes `?sslmode=require` (add it if Neon does not include it).
+4. Keep `DIRECT_URL` for migrations only. Prisma uses it automatically for `prisma migrate deploy` because it is set in `schema.prisma`.
+
+### 2. Deploy the backend on Render
+
+1. Create a **Web Service** and connect the GitHub repository.
+2. Settings:
+   - **Root Directory:** repository root (the project uses npm workspaces).
+   - **Runtime:** Node. Use Node 22 (set the `NODE_VERSION` environment variable to `22` or add an `.nvmrc`).
+   - **Build Command:** `npm install --include=dev && npm run db:generate -w server && npm run build -w server`
+   - **Start Command:** `npm run start -w server`
+   - **Pre-Deploy Command:** `npm run db:deploy -w server`
+   - **Health Check Path:** `/api/health`
+3. Add these environment variables in the Render dashboard (never commit them):
+
+| Variable | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | Neon pooled connection string |
+| `DIRECT_URL` | Neon direct connection string |
+| `JWT_SECRET` | New random value, at least 32 characters (for example 64 hex characters) |
+| `JWT_EXPIRES_IN` | `7d` |
+| `BCRYPT_ROUNDS` | `12` |
+| `CORS_ORIGIN` | `https://<your-vercel-domain>` (see CORS below) |
+| `APP_TIMEZONE` | `Asia/Kolkata` |
+| `SERVE_CLIENT` | `false` |
+
+Notes:
+
+- Do not set `PORT`. Render injects it and the server reads it.
+- Do not set `HOST`. When `NODE_ENV=production` the server binds to `0.0.0.0`.
+- Generate `JWT_SECRET` locally with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+- The Prisma CLI is a normal dependency and the build runs `prisma generate` before `tsc`, so the compiled server can start with only production dependencies.
+
+### 3. Deploy the frontend on Vercel
+
+1. Create a **New Project** and import the GitHub repository.
+2. Settings:
+   - **Root Directory:** `client`
+   - **Framework Preset:** Vite
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+3. Add this environment variable for the Production environment (and Preview only if needed):
+
+| Variable | Value |
+| --- | --- |
+| `VITE_API_URL` | `https://<your-render-service>.onrender.com/api` |
+
+`VITE_API_URL` is read at build time, so set it before the first build and redeploy after changing it. Include `/api` at the end. Never put secrets in a `VITE_*` variable; every `VITE_*` value is visible in the browser.
+
+`client/vercel.json` rewrites all paths to `/index.html`. This makes direct links and browser refreshes work on `/dashboard`, `/readings`, `/reports` and the other client routes. Static files such as `/favicon.svg` and the built assets are still served normally.
+
+### 4. Configure CORS
+
+Render and Vercel run on different origins, so the API must allow the frontend origin.
+
+1. Deploy Vercel first and note the production domain, for example `https://sweety.vercel.app`.
+2. In Render, set `CORS_ORIGIN` to that exact origin. Use a comma-separated list for more origins, for example `https://sweety.vercel.app,https://sweety-git-main-yourteam.vercel.app`.
+3. Do not add a trailing slash. Include `https://` and the exact host and port.
+4. Save the variable and redeploy the Render service so the new value is loaded.
+
+Vercel preview deployments get a random subdomain for each build. Only add a preview origin to `CORS_ORIGIN` if you need the preview to call the API, or use the Vercel production domain for testing.
+
+### 5. Prisma migrations in production
+
+Migrations are SQL files in `server/prisma/migrations/` and are applied with `prisma migrate deploy`. Prisma uses `DIRECT_URL` automatically for this command.
+
+- **Automatic (recommended):** the Render Pre-Deploy Command `npm run db:deploy -w server` applies pending migrations on each deploy before the new version starts.
+- **Manual:** from a machine with the repository and Neon access, run against the direct URL:
+
+  ```bash
+  DATABASE_URL="<neon-direct-url>" DIRECT_URL="<neon-direct-url>" npm run db:deploy -w server
+  ```
+
+Rules:
+
+- Never run `prisma migrate dev`, `prisma migrate reset` or `npm run db:seed` against the production database.
+- Do not use the local demo connection string in production.
+- Back up important data before a migration that changes or removes columns.
+
+### 6. Verify the deployment
+
+1. Open `https://<your-render-service>.onrender.com/api/health`. It must return `200` with `{ "status": "ok" }`.
+2. Open the Vercel URL. Register a new account and log in.
+3. Add a reading for today and confirm it appears on the dashboard.
+4. Open each report tab and confirm the data loads.
+5. Open `/dashboard` directly in a new tab and refresh. The page must load, not return a 404.
+6. If the browser shows a CORS error, check that `CORS_ORIGIN` matches the exact Vercel origin and that Render was redeployed after the change.
+
 ## Environment variables
 
 ### `server/.env`
@@ -482,7 +589,7 @@ npm run build
 ```
 
 - `npm run typecheck` runs `tsc --noEmit` for the server and `tsc --noEmit` for the client.
-- `npm run build` compiles the server to `server/dist` and builds the client to `client/dist`.
+- `npm run build` runs `prisma generate`, compiles the server to `server/dist` and builds the client to `client/dist`.
 
 ## Security notes
 
