@@ -253,6 +253,12 @@ Authenticated routes require:
 Authorization: Bearer <jwt>
 ```
 
+### Health
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | No | Runs `SELECT 1` against the database. Returns `200 { "status": "ok" }` when the database is reachable, or `503 { "status": "error", "message": "Database unavailable." }` when it is not. No connection details or internal errors are returned. |
+
 ### Error format
 
 Every error uses the same JSON envelope:
@@ -419,6 +425,7 @@ Response:
 | `404` | Unknown route, unknown reading, or another user's reading |
 | `409` | Duplicate email or duplicate user/date/time-slot reading |
 | `500` | Unexpected server errors (details are not leaked) |
+| `503` | Health check failed because the database is unavailable |
 
 ## Frontend pages
 
@@ -464,6 +471,7 @@ npm run test -w client
 - **Readings** (`tests/readings.test.ts`): auth required, ownership from token (client `userId` rejected), all required fields, boundaries 40 and 600, invalid values/types/decimals, invalid slot/date/format, future date rejection, duplicate slot `409`, same slot allowed for another user, four-per-day cap and fifth-reading rejection, five concurrent duplicate creates, DB check/unique constraints, list filters/ordering/limit, get/update/delete, invalid IDs, and cross-user read/update/delete isolation.
 - **Reports** (`tests/reports.test.ts`): auth required and date validation, daily highest/lowest/average/count/slot order, one-decimal rounding, month-to-date boundaries and cross-user exclusion, previous-month range, January year rollover, leap-year February, and empty report shapes.
 - **Timezone** (`tests/timezone.test.ts`): `Asia/Kolkata` default, UTC midnight boundary behavior, future-date validation, stored date round-trip, and daily/monthly report boundaries.
+- **Health** (`tests/health.test.ts`): `GET /api/health` returns `200` with a reachable database and `503` without leaking connection details when the database is unavailable.
 - **Frontend** (`client/src/pages/__tests__/`): React Testing Library tests for login validation (empty fields, invalid email, password visibility, demo autofill) and the 404 page.
 
 ### Type checks and production build

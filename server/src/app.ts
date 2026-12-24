@@ -5,6 +5,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import helmet from "helmet";
 import { env } from "./config/env";
 import { AppError } from "./lib/errors";
+import { checkDatabase } from "./lib/health";
 import apiRouter from "./routes";
 
 /** Builds the Express app without starting a listener (used by tests too). */
@@ -20,8 +21,15 @@ export function createApp() {
   );
   app.use(express.json({ limit: "100kb" }));
 
-  app.get("/api/health", (_req, res) => {
-    res.json({ status: "ok" });
+  app.get("/api/health", async (_req, res) => {
+    try {
+      await checkDatabase();
+      res.json({ status: "ok" });
+    } catch (error) {
+      // Log only the error type so connection strings never reach the logs or the response.
+      console.error(`Health check failed: ${error instanceof Error ? error.name : "unknown error"}`);
+      res.status(503).json({ status: "error", message: "Database unavailable." });
+    }
   });
 
   app.use("/api", apiRouter);
